@@ -1,0 +1,123 @@
+import { BottomNav } from "@/components/BottomNav";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { User, Bell, Lock, HelpCircle, LogOut, ChevronRight } from "lucide-react";
+import { useLocation } from "wouter";
+import { useToast } from "@/hooks/use-toast";
+
+export default function Settings() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const driver = {
+    fullName: "Shah Hussain",
+    email: "shah.hussain@email.com",
+    phoneNumber: "+1 234 567 8900",
+  };
+
+  const handleLogout = () => {
+    toast({
+      title: "Logged out",
+      description: "You have been logged out successfully",
+    });
+    setLocation("/");
+  };
+
+  const settingsItems = [
+    {
+      icon: User,
+      label: "Edit Profile",
+      onClick: () => toast({ title: "Edit Profile", description: "Coming soon" }),
+      testId: "button-edit-profile",
+    },
+    {
+      icon: Bell,
+      label: "Notifications",
+      onClick: () => toast({ title: "Notifications", description: "Coming soon" }),
+      testId: "button-notifications",
+    },
+    {
+      icon: Lock,
+      label: "Privacy & Security",
+      onClick: () => toast({ title: "Privacy & Security", description: "Coming soon" }),
+      testId: "button-privacy",
+    },
+    {
+      icon: HelpCircle,
+      label: "Help & Support",
+      onClick: () => toast({ title: "Help & Support", description: "Coming soon" }),
+      testId: "button-help",
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background pb-20">
+      <div className="p-4 space-y-6">
+        <div className="flex items-center justify-between mb-2">
+          <h1 className="text-2xl font-bold text-foreground">Settings</h1>
+          <ThemeToggle />
+        </div>
+
+        {/* Profile Card */}
+        <Card className="p-6 border-card-border rounded-xl">
+          <div className="flex items-center gap-4">
+            <Avatar className="w-20 h-20">
+              <AvatarImage src="" alt={driver.fullName} />
+              <AvatarFallback className="text-xl font-bold bg-primary text-primary-foreground">
+                {driver.fullName.split(" ").map(n => n[0]).join("")}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <h2 className="text-xl font-bold text-foreground">{driver.fullName}</h2>
+              <p className="text-sm text-muted-foreground mt-1 truncate">{driver.email}</p>
+              <p className="text-sm text-muted-foreground truncate">{driver.phoneNumber}</p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Settings Items */}
+        <div className="space-y-2">
+          {settingsItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.label}
+                onClick={item.onClick}
+                data-testid={item.testId}
+                className="w-full flex items-center gap-4 p-4 bg-card border border-card-border rounded-xl hover-elevate active-elevate-2 transition-all"
+              >
+                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Icon className="w-5 h-5 text-primary" />
+                </div>
+                <span className="flex-1 text-left text-base font-medium text-foreground">
+                  {item.label}
+                </span>
+                <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Logout Button */}
+        <Button
+          variant="destructive"
+          onClick={handleLogout}
+          className="w-full h-12 text-base font-semibold rounded-lg flex items-center justify-center gap-2"
+          data-testid="button-logout"
+        >
+          <LogOut className="w-5 h-5" />
+          Logout
+        </Button>
+
+        <div className="text-center pt-4">
+          <p className="text-xs text-muted-foreground">Version 1.0.0</p>
+          <p className="text-xs text-muted-foreground mt-1">© 2025 Fuel Friend. All rights reserved.</p>
+        </div>
+      </div>
+
+      <BottomNav />
+    </div>
+  );
+}
