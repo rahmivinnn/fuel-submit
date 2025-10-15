@@ -2,22 +2,24 @@ import { BottomNav } from "@/components/BottomNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { User, Bell, Lock, HelpCircle, LogOut, ChevronRight } from "lucide-react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { useDriver } from "@/hooks/useDriver";
 
 export default function Settings() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-
-  const driver = {
-    fullName: "Shah Hussain",
-    email: "shah.hussain@email.com",
-    phoneNumber: "+1 234 567 8900",
-  };
+  
+  const driverId = localStorage.getItem("driverId") || "driver1";
+  const { data: driver, isLoading } = useDriver(driverId);
 
   const handleLogout = () => {
+    localStorage.removeItem("driverId");
+    localStorage.removeItem("driverEmail");
+    localStorage.removeItem("verificationEmail");
     toast({
       title: "Logged out",
       description: "You have been logged out successfully",
@@ -61,21 +63,27 @@ export default function Settings() {
         </div>
 
         {/* Profile Card */}
-        <Card className="p-6 border-card-border rounded-xl">
-          <div className="flex items-center gap-4">
-            <Avatar className="w-20 h-20">
-              <AvatarImage src="" alt={driver.fullName} />
-              <AvatarFallback className="text-xl font-bold bg-primary text-primary-foreground">
-                {driver.fullName.split(" ").map(n => n[0]).join("")}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold text-foreground">{driver.fullName}</h2>
-              <p className="text-sm text-muted-foreground mt-1 truncate">{driver.email}</p>
-              <p className="text-sm text-muted-foreground truncate">{driver.phoneNumber}</p>
+        {isLoading ? (
+          <Skeleton className="h-32 w-full rounded-xl" />
+        ) : driver ? (
+          <Card className="p-6 border-card-border rounded-xl">
+            <div className="flex items-center gap-4">
+              <Avatar className="w-20 h-20">
+                <AvatarImage src="" alt={driver.fullName} />
+                <AvatarFallback className="text-xl font-bold bg-primary text-primary-foreground">
+                  {driver.fullName.split(" ").map(n => n[0]).join("")}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-xl font-bold text-foreground">{driver.fullName}</h2>
+                <p className="text-sm text-muted-foreground mt-1 truncate">{driver.email}</p>
+                <p className="text-sm text-muted-foreground truncate">{driver.phoneNumber}</p>
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        ) : (
+          <p className="text-sm text-muted-foreground">Driver profile not found</p>
+        )}
 
         {/* Settings Items */}
         <div className="space-y-2">

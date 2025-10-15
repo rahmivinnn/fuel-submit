@@ -1,177 +1,54 @@
-import { useState } from "react";
 import { useLocation } from "wouter";
 import { BottomNav } from "@/components/BottomNav";
 import { OrderCard } from "@/components/OrderCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import type { Order } from "@shared/schema";
+import { useOrders, useAcceptOrder, useCancelOrder } from "@/hooks/useOrders";
 
 export default function AllOrders() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  
+  const driverId = localStorage.getItem("driverId") || "driver1";
+  
+  const { data: pendingOrders = [], isLoading: isLoadingPending } = useOrders("pending");
+  const { data: activeOrders = [], isLoading: isLoadingActive } = useOrders("active", driverId);
+  const { data: completedOrders = [], isLoading: isLoadingCompleted } = useOrders("completed", driverId);
+  
+  const acceptOrderMutation = useAcceptOrder();
+  const cancelOrderMutation = useCancelOrder();
 
-  // Mock data - will be replaced with actual API calls
-  const [newOrders] = useState<Order[]>([
-    {
-      id: "1",
-      orderNumber: "Order #1",
-      driverId: null,
-      customerName: "John Doe",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Abc Town",
-      dropoffLocation: "Shell Station- Abc Town",
-      orderType: "Fuel delivery",
-      status: "pending",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-    {
-      id: "2",
-      orderNumber: "Order #123",
-      driverId: null,
-      customerName: "Jane Smith",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "pending",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-    {
-      id: "3",
-      orderNumber: "Order #125",
-      driverId: null,
-      customerName: "Bob Wilson",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "pending",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-  ]);
-
-  const [activeOrders] = useState<Order[]>([
-    {
-      id: "4",
-      orderNumber: "Order #123",
-      driverId: "driver1",
-      customerName: "Mike Johnson",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "active",
-      orderDate: "25/03/2025",
-      deliveryTime: "Before 8:30 PM",
-      createdAt: new Date(),
-    },
-    {
-      id: "5",
-      orderNumber: "Order #124",
-      driverId: "driver1",
-      customerName: "Sarah Williams",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "active",
-      orderDate: "25/03/2025",
-      deliveryTime: "Before 9:00 PM",
-      createdAt: new Date(),
-    },
-    {
-      id: "6",
-      orderNumber: "Order #126",
-      driverId: "driver1",
-      customerName: "Tom Davis",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "active",
-      orderDate: "25/03/2025",
-      deliveryTime: "Before 10:00 PM",
-      createdAt: new Date(),
-    },
-  ]);
-
-  const [completedOrders] = useState<Order[]>([
-    {
-      id: "7",
-      orderNumber: "Order #123",
-      driverId: "driver1",
-      customerName: "Alice Brown",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "completed",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-    {
-      id: "8",
-      orderNumber: "Order #122",
-      driverId: "driver1",
-      customerName: "Chris Green",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "completed",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-    {
-      id: "9",
-      orderNumber: "Order #121",
-      driverId: "driver1",
-      customerName: "Emma White",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "completed",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-    {
-      id: "10",
-      orderNumber: "Order #120",
-      driverId: "driver1",
-      customerName: "David Black",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "canceled",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-  ]);
-
-  const handleAcceptOrder = (orderId: string) => {
-    toast({
-      title: "Order Accepted!",
-      description: "You have accepted the order",
-    });
+  const handleAcceptOrder = async (orderId: string) => {
+    try {
+      await acceptOrderMutation.mutateAsync({ orderId, driverId });
+      toast({
+        title: "Order Accepted!",
+        description: "You have accepted the order",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to accept order",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleCancelOrder = (orderId: string) => {
-    toast({
-      title: "Order Cancelled",
-      description: "You have cancelled the order request",
-    });
+  const handleCancelOrder = async (orderId: string) => {
+    try {
+      await cancelOrderMutation.mutateAsync(orderId);
+      toast({
+        title: "Order Cancelled",
+        description: "You have cancelled the order request",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to cancel order",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleCall = (orderId: string) => {
@@ -203,32 +80,62 @@ export default function AllOrders() {
           </TabsList>
 
           <TabsContent value="new" className="space-y-3 mt-0">
-            {newOrders.map((order) => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                onAccept={handleAcceptOrder}
-                onCancel={handleCancelOrder}
-              />
-            ))}
+            {isLoadingPending ? (
+              <>
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+              </>
+            ) : pendingOrders.length > 0 ? (
+              pendingOrders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onAccept={handleAcceptOrder}
+                  onCancel={handleCancelOrder}
+                />
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-8">No new orders</p>
+            )}
           </TabsContent>
 
           <TabsContent value="active" className="space-y-3 mt-0">
-            {activeOrders.map((order) => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                onCall={handleCall}
-                onMessage={handleMessage}
-                onTrack={handleTrack}
-              />
-            ))}
+            {isLoadingActive ? (
+              <>
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+              </>
+            ) : activeOrders.length > 0 ? (
+              activeOrders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onCall={handleCall}
+                  onMessage={handleMessage}
+                  onTrack={handleTrack}
+                />
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-8">No active orders</p>
+            )}
           </TabsContent>
 
           <TabsContent value="history" className="space-y-3 mt-0">
-            {completedOrders.map((order) => (
-              <OrderCard key={order.id} order={order} />
-            ))}
+            {isLoadingCompleted ? (
+              <>
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+              </>
+            ) : completedOrders.length > 0 ? (
+              completedOrders.map((order) => (
+                <OrderCard key={order.id} order={order} />
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-8">No order history</p>
+            )}
           </TabsContent>
         </Tabs>
       </div>

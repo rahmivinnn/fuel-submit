@@ -57,8 +57,21 @@ export default function Register() {
     if (!step1Data || !step2Data) return;
 
     try {
-      // TODO: Implement actual registration
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step1: step1Data, step2: step2Data }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to create account");
+      }
+
+      localStorage.setItem("driverId", result.driver.id);
+      localStorage.setItem("driverEmail", result.driver.email);
+
       toast({
         title: "Success!",
         description: "Account created successfully",
@@ -67,7 +80,7 @@ export default function Register() {
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to create account",
+        description: error instanceof Error ? error.message : "Failed to create account",
         variant: "destructive",
       });
     }

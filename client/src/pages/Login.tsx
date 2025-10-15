@@ -27,8 +27,21 @@ export default function Login() {
   const onSubmit = async (data: LoginData) => {
     setIsLoading(true);
     try {
-      // TODO: Implement actual login
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Invalid credentials");
+      }
+
+      localStorage.setItem("driverId", result.driver.id);
+      localStorage.setItem("driverEmail", result.driver.email);
+
       toast({
         title: "Success!",
         description: "Logged in successfully",
@@ -37,7 +50,7 @@ export default function Login() {
     } catch (error) {
       toast({
         title: "Error",
-        description: "Invalid credentials",
+        description: error instanceof Error ? error.message : "Invalid credentials",
         variant: "destructive",
       });
     } finally {

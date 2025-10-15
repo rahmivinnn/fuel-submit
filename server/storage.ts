@@ -82,6 +82,106 @@ export class MemStorage implements IStorage {
       cvv: "123",
     };
     this.wallets.set(testWallet.id, testWallet);
+
+    // Create test orders
+    const testOrders: Order[] = [
+      {
+        id: "order1",
+        orderNumber: "Order #1",
+        driverId: null,
+        customerName: "John Doe",
+        customerLocation: "Tennessee",
+        pickupLocation: "Shell Station- Abc Town",
+        dropoffLocation: "Shell Station- Abc Town",
+        orderType: "Fuel delivery",
+        status: "pending",
+        orderDate: "25/03/2025",
+        deliveryTime: null,
+        createdAt: new Date(),
+      },
+      {
+        id: "order2",
+        orderNumber: "Order #123",
+        driverId: null,
+        customerName: "Jane Smith",
+        customerLocation: "Tennessee",
+        pickupLocation: "Shell Station- Tennessee",
+        dropoffLocation: "Shell Station-Tennessee",
+        orderType: "Fuel, Groceries delivery",
+        status: "pending",
+        orderDate: "25/03/2025",
+        deliveryTime: null,
+        createdAt: new Date(),
+      },
+      {
+        id: "order3",
+        orderNumber: "Order #124",
+        driverId: "driver1",
+        customerName: "Mike Johnson",
+        customerLocation: "Tennessee",
+        pickupLocation: "Shell Station- Tennessee",
+        dropoffLocation: "Shell Station-Tennessee",
+        orderType: "Fuel",
+        status: "active",
+        orderDate: "25/03/2025",
+        deliveryTime: "Before 8:30 PM",
+        createdAt: new Date(),
+      },
+      {
+        id: "order4",
+        orderNumber: "Order #125",
+        driverId: "driver1",
+        customerName: "Sarah Williams",
+        customerLocation: "Tennessee",
+        pickupLocation: "Shell Station- Tennessee",
+        dropoffLocation: "Shell Station-Tennessee",
+        orderType: "Fuel, Groceries delivery",
+        status: "active",
+        orderDate: "25/03/2025",
+        deliveryTime: "Before 9:00 PM",
+        createdAt: new Date(),
+      },
+      {
+        id: "order5",
+        orderNumber: "Order #126",
+        driverId: "driver1",
+        customerName: "Alice Brown",
+        customerLocation: "Tennessee",
+        pickupLocation: "Shell Station- Tennessee",
+        dropoffLocation: "Shell Station-Tennessee",
+        orderType: "Fuel, Groceries delivery",
+        status: "completed",
+        orderDate: "25/03/2025",
+        deliveryTime: null,
+        createdAt: new Date(),
+      },
+    ];
+    testOrders.forEach(order => this.orders.set(order.id, order));
+
+    // Create test transactions
+    const testTransactions: Transaction[] = [
+      {
+        id: "txn1",
+        driverId: "driver1",
+        type: "withdrawal",
+        amount: "100.00",
+        status: "completed",
+        date: "25 Feb 2023",
+        time: "11:30 AM",
+        createdAt: new Date(),
+      },
+      {
+        id: "txn2",
+        driverId: "driver1",
+        type: "cash_received",
+        amount: "100.00",
+        status: "confirmed",
+        date: "25 Feb 2023",
+        time: "11:30 AM",
+        createdAt: new Date(),
+      },
+    ];
+    testTransactions.forEach(txn => this.transactions.set(txn.id, txn));
   }
 
   // Driver methods

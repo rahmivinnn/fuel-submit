@@ -23,8 +23,20 @@ export default function EmailVerification() {
   const onSubmit = async (data: EmailVerification) => {
     setIsLoading(true);
     try {
-      // TODO: Implement actual verification code sending
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const response = await fetch("/api/auth/send-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to send verification code");
+      }
+
+      localStorage.setItem("verificationEmail", data.email);
+
       toast({
         title: "Code sent!",
         description: "Verification code has been sent to your email",
@@ -33,7 +45,7 @@ export default function EmailVerification() {
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to send verification code",
+        description: error instanceof Error ? error.message : "Failed to send verification code",
         variant: "destructive",
       });
     } finally {

@@ -1,90 +1,55 @@
-import { useState } from "react";
 import { useLocation } from "wouter";
 import { BottomNav } from "@/components/BottomNav";
 import { OrderCard } from "@/components/OrderCard";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import type { Order } from "@shared/schema";
+import { useOrders, useAcceptOrder, useCancelOrder } from "@/hooks/useOrders";
+import { useDriver } from "@/hooks/useDriver";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  
+  const driverId = localStorage.getItem("driverId") || "driver1";
+  
+  const { data: driver, isLoading: isLoadingDriver } = useDriver(driverId);
+  const { data: pendingOrders = [], isLoading: isLoadingPending } = useOrders("pending");
+  const { data: activeOrders = [], isLoading: isLoadingActive } = useOrders("active", driverId);
+  
+  const acceptOrderMutation = useAcceptOrder();
+  const cancelOrderMutation = useCancelOrder();
 
-  // Mock data - will be replaced with actual API calls
-  const [orderRequests] = useState<Order[]>([
-    {
-      id: "1",
-      orderNumber: "Order #1",
-      driverId: null,
-      customerName: "John Doe",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Abc Town",
-      dropoffLocation: "Shell Station- Abc Town",
-      orderType: "Fuel delivery",
-      status: "pending",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-    {
-      id: "2",
-      orderNumber: "Order #123",
-      driverId: null,
-      customerName: "Jane Smith",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "pending",
-      orderDate: "25/03/2025",
-      deliveryTime: null,
-      createdAt: new Date(),
-    },
-  ]);
-
-  const [currentOrders] = useState<Order[]>([
-    {
-      id: "3",
-      orderNumber: "Order #123",
-      driverId: "driver1",
-      customerName: "Mike Johnson",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel",
-      status: "active",
-      orderDate: "25/03/2025",
-      deliveryTime: "Before 8:30 PM",
-      createdAt: new Date(),
-    },
-    {
-      id: "4",
-      orderNumber: "Order #124",
-      driverId: "driver1",
-      customerName: "Sarah Williams",
-      customerLocation: "Tennessee",
-      pickupLocation: "Shell Station- Tennessee",
-      dropoffLocation: "Shell Station-Tennessee",
-      orderType: "Fuel, Groceries delivery",
-      status: "active",
-      orderDate: "25/03/2025",
-      deliveryTime: "Before 9:00 PM",
-      createdAt: new Date(),
-    },
-  ]);
-
-  const handleAcceptOrder = (orderId: string) => {
-    toast({
-      title: "Order Accepted!",
-      description: "You have accepted the order",
-    });
+  const handleAcceptOrder = async (orderId: string) => {
+    try {
+      await acceptOrderMutation.mutateAsync({ orderId, driverId });
+      toast({
+        title: "Order Accepted!",
+        description: "You have accepted the order",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to accept order",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleCancelOrder = (orderId: string) => {
-    toast({
-      title: "Order Cancelled",
-      description: "You have cancelled the order request",
-    });
+  const handleCancelOrder = async (orderId: string) => {
+    try {
+      await cancelOrderMutation.mutateAsync(orderId);
+      toast({
+        title: "Order Cancelled",
+        description: "You have cancelled the order request",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to cancel order",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleCall = (orderId: string) => {
@@ -108,7 +73,11 @@ export default function Dashboard() {
       <div className="p-4 space-y-6">
         <div className="space-y-2">
           <h2 className="text-xl font-semibold text-foreground">Hello!</h2>
-          <h1 className="text-2xl font-bold text-foreground">Shah Hussain</h1>
+          {isLoadingDriver ? (
+            <Skeleton className="h-8 w-48" />
+          ) : (
+            <h1 className="text-2xl font-bold text-foreground">{driver?.fullName || "Driver"}</h1>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -125,14 +94,23 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-3">
-            {orderRequests.map((order) => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                onAccept={handleAcceptOrder}
-                onCancel={handleCancelOrder}
-              />
-            ))}
+            {isLoadingPending ? (
+              <>
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+              </>
+            ) : pendingOrders.length > 0 ? (
+              pendingOrders.slice(0, 2).map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onAccept={handleAcceptOrder}
+                  onCancel={handleCancelOrder}
+                />
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">No pending orders</p>
+            )}
           </div>
         </div>
 
@@ -150,15 +128,24 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-3">
-            {currentOrders.map((order) => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                onCall={handleCall}
-                onMessage={handleMessage}
-                onTrack={handleTrack}
-              />
-            ))}
+            {isLoadingActive ? (
+              <>
+                <Skeleton className="h-40 w-full rounded-xl" />
+                <Skeleton className="h-40 w-full rounded-xl" />
+              </>
+            ) : activeOrders.length > 0 ? (
+              activeOrders.slice(0, 2).map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onCall={handleCall}
+                  onMessage={handleMessage}
+                  onTrack={handleTrack}
+                />
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">No active orders</p>
+            )}
           </div>
         </div>
       </div>

@@ -33,13 +33,25 @@ export default function VerifyCode() {
 
     setIsLoading(true);
     try {
-      // TODO: Implement actual verification
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const email = localStorage.getItem("verificationEmail") || localStorage.getItem("driverEmail");
+      
+      const response = await fetch("/api/auth/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, email }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Invalid verification code");
+      }
+
       setLocation("/verify-success");
     } catch (error) {
       toast({
         title: "Error",
-        description: "Invalid verification code",
+        description: error instanceof Error ? error.message : "Invalid verification code",
         variant: "destructive",
       });
     } finally {
@@ -51,8 +63,20 @@ export default function VerifyCode() {
     if (!canResend) return;
     
     try {
-      // TODO: Implement resend code
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      const email = localStorage.getItem("verificationEmail") || localStorage.getItem("driverEmail");
+      
+      const response = await fetch("/api/auth/send-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to resend code");
+      }
+
       toast({
         title: "Code resent!",
         description: "New verification code has been sent",
@@ -62,7 +86,7 @@ export default function VerifyCode() {
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to resend code",
+        description: error instanceof Error ? error.message : "Failed to resend code",
         variant: "destructive",
       });
     }
