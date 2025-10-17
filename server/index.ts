@@ -44,16 +44,30 @@ app.use((req, res, next) => {
     const message = err.message || "Internal Server Error";
 
     res.status(status).json({ message });
-    throw err;
+    // Log the error instead of crashing the process
+    log(`Error ${status}: ${message}`);
   });
 
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
-  if (app.get("env") === "development") {
+  if (process.env.USE_STATIC === '1') {
+    // Force serving built static client regardless of NODE_ENV
+    try {
+      serveStatic(app);
+    } catch (err) {
+      log(`serveStatic failed, falling back to Vite dev middleware: ${(err as Error).message}`);
+      await setupVite(app, server);
+    }
+  } else if (app.get("env") === "development") {
     await setupVite(app, server);
   } else {
-    serveStatic(app);
+    try {
+      serveStatic(app);
+    } catch (err) {
+      log(`serveStatic failed, falling back to Vite dev middleware: ${(err as Error).message}`);
+      await setupVite(app, server);
+    }
   }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
@@ -64,7 +78,6 @@ app.use((req, res, next) => {
   server.listen({
     port,
     host: "0.0.0.0",
-    reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
   });

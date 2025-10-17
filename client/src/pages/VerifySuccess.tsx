@@ -25,7 +25,7 @@ export default function VerifySuccess() {
 
         <Button
           onClick={() => setLocation("/dashboard")}
-          className="w-full h-12 text-base font-semibold rounded-lg"
+          className="w-full h-12 text-base font-semibold"
           data-testid="button-go-home"
         >
           Go to Home

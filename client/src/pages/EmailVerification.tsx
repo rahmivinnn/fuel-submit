@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ArrowLeft, Mail } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { emailVerificationSchema, type EmailVerification } from "@shared/schema";
@@ -54,29 +55,46 @@ export default function EmailVerification() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-4 flex flex-col items-center justify-center">
-      <div className="w-full max-w-md space-y-8">
+    <div className="min-h-screen bg-background p-4 flex flex-col">
+      <div className="w-full max-w-sm mx-auto space-y-6 pt-8">
+        <div className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setLocation("/login")}
+            data-testid="button-back-email"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          <div className="flex-1 flex justify-center">
+            <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
+              <Mail className="w-6 h-6 text-primary" />
+            </div>
+          </div>
+          <div className="w-9" />
+        </div>
+
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-foreground mb-2">Email Verification</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-xl font-bold text-foreground mb-2">Email Verification</h1>
+          <p className="text-xs text-muted-foreground">
             Enter your email address to receive verification code
           </p>
         </div>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-sm font-medium">Email address</FormLabel>
+                  <FormLabel className="text-xs font-medium">Email address</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       type="email"
                       placeholder="Enter your email"
-                      className="h-12 rounded-lg"
+                      className="h-10 text-sm"
                       data-testid="input-email-verification"
                     />
                   </FormControl>
@@ -87,7 +105,7 @@ export default function EmailVerification() {
 
             <Button
               type="submit"
-              className="w-full h-12 text-base font-semibold rounded-lg"
+              className="w-full h-10 text-sm font-semibold"
               disabled={isLoading}
               data-testid="button-send-code"
             >
@@ -97,7 +115,7 @@ export default function EmailVerification() {
             <Button
               type="button"
               variant="link"
-              className="w-full text-primary"
+              className="w-full text-primary text-sm"
               onClick={() => setLocation("/login")}
               data-testid="button-try-another-way"
             >

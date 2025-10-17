@@ -10,6 +10,7 @@ export const drivers = pgTable("drivers", {
   email: text("email").notNull().unique(),
   phoneNumber: text("phone_number").notNull(),
   password: text("password").notNull(),
+  country: text("country"),
   idCardNumber: text("id_card_number"),
   address: text("address"),
   workingHours: text("working_hours"),
@@ -95,6 +96,7 @@ export const registrationStep1Schema = z.object({
 });
 
 export const registrationStep2Schema = z.object({
+  country: z.string().min(2, "Country is required"),
   idCardNumber: z.string().min(5, "ID Card number is required"),
   address: z.string().min(5, "Address is required"),
   workingHours: z.string().min(1, "Working hours are required"),
@@ -118,6 +120,19 @@ export const otpVerificationSchema = z.object({
   code: z.string().length(4, "Code must be 4 digits"),
 });
 
+// Admin Country Options Schemas
+export const optionBankSchema = z.object({
+  name: z.string().min(2, "Bank name is required"),
+});
+
+export const optionWorkingHourSchema = z.object({
+  value: z.string().min(2, "Working hour is required"),
+});
+
+export const countryQuerySchema = z.object({
+  country: z.string().min(2, "Country is required"),
+});
+
 // Types
 export type Driver = typeof drivers.$inferSelect;
 export type InsertDriver = z.infer<typeof insertDriverSchema>;
@@ -132,3 +147,5 @@ export type RegistrationStep2 = z.infer<typeof registrationStep2Schema>;
 export type LoginData = z.infer<typeof loginSchema>;
 export type EmailVerification = z.infer<typeof emailVerificationSchema>;
 export type OtpVerification = z.infer<typeof otpVerificationSchema>;
+export type OptionBank = z.infer<typeof optionBankSchema>;
+export type OptionWorkingHour = z.infer<typeof optionWorkingHourSchema>;

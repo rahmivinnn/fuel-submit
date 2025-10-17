@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { StepIndicator } from "@/components/StepIndicator";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 
 export default function Register() {
   const [, setLocation] = useLocation();
@@ -17,6 +18,31 @@ export default function Register() {
   const [currentStep, setCurrentStep] = useState(1);
   const [step1Data, setStep1Data] = useState<RegistrationStep1 | null>(null);
   const [step2Data, setStep2Data] = useState<RegistrationStep2 | null>(null);
+  // Country will be controlled by form2; no separate state needed
+
+  const COUNTRY_OPTIONS = [
+    "Indonesia",
+    "Malaysia",
+    "Singapore",
+    "Thailand",
+    "Philippines",
+  ];
+
+  const BANK_OPTIONS: Record<string, string[]> = {
+    Indonesia: ["BCA", "BNI", "BRI", "Mandiri", "CIMB Niaga", "Permata"],
+    Malaysia: ["Maybank", "CIMB", "Public Bank", "Hong Leong Bank", "RHB"],
+    Singapore: ["DBS", "OCBC", "UOB", "Standard Chartered"],
+    Thailand: ["Bangkok Bank", "Kasikorn Bank", "Krungsri", "SCB"],
+    Philippines: ["BDO", "BPI", "Metrobank", "Landbank", "PNB"],
+  };
+
+  const WORKING_HOURS_OPTIONS: Record<string, string[]> = {
+    Indonesia: ["08:00-17:00", "09:00-18:00", "07:00-15:00", "13:00-21:00"],
+    Malaysia: ["08:30-17:30", "09:00-18:00"],
+    Singapore: ["09:00-18:00", "10:00-19:00"],
+    Thailand: ["09:00-17:00", "10:00-18:00"],
+    Philippines: ["08:00-17:00", "09:00-18:00"],
+  };
 
   const form1 = useForm<RegistrationStep1>({
     resolver: zodResolver(registrationStep1Schema),
@@ -32,6 +58,7 @@ export default function Register() {
   const form2 = useForm<RegistrationStep2>({
     resolver: zodResolver(registrationStep2Schema),
     defaultValues: {
+      country: "",
       idCardNumber: "",
       address: "",
       workingHours: "",
@@ -42,6 +69,39 @@ export default function Register() {
       secondaryContactNumber: "",
     },
   });
+
+  const selectedCountry = form2.watch("country");
+  const [bankOptions, setBankOptions] = useState<string[]>([]);
+  const [hoursOptions, setHoursOptions] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!selectedCountry) {
+      setBankOptions([]);
+      setHoursOptions([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const fetchOptions = async () => {
+      try {
+        const resp = await fetch(`/api/options?country=${encodeURIComponent(selectedCountry)}`, { signal: controller.signal });
+        const data = await resp.json();
+        setBankOptions(data.bankOptions ?? (BANK_OPTIONS[selectedCountry] || []));
+        setHoursOptions(data.workingHoursOptions ?? (WORKING_HOURS_OPTIONS[selectedCountry] || []));
+      } catch (_err) {
+        // Fallback ke opsi lokal jika API gagal
+        setBankOptions(BANK_OPTIONS[selectedCountry] || []);
+        setHoursOptions(WORKING_HOURS_OPTIONS[selectedCountry] || []);
+      }
+
+      // Reset pilihan dependent agar tidak mismatch ketika negara berubah
+      form2.setValue("bankName", "");
+      form2.setValue("workingHours", "");
+    };
+
+    fetchOptions();
+    return () => controller.abort();
+  }, [selectedCountry]);
 
   const onStep1Submit = (data: RegistrationStep1) => {
     setStep1Data(data);
@@ -76,7 +136,7 @@ export default function Register() {
         title: "Success!",
         description: "Account created successfully",
       });
-      setLocation("/email-verification");
+      setLocation("/face-verification");
     } catch (error) {
       toast({
         title: "Error",
@@ -87,21 +147,26 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-4 pb-safe">
-      <div className="w-full max-w-md mx-auto">
+    <div className="min-h-screen bg-background p-3 pb-safe">
+      <div className="w-full max-w-sm mx-auto">
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => currentStep > 1 ? setCurrentStep(currentStep - 1) : setLocation("/")}
-          className="mb-6"
+          onClick={() => currentStep > 1 ? setCurrentStep(currentStep - 1) : setLocation("/login")}
+          className="mb-3"
           data-testid="button-back"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-4 h-4" />
         </Button>
 
-        <h1 className="text-2xl font-bold text-center mb-6">Registration</h1>
+        <div className="flex justify-center mb-2">
+          <img src="/logo.png" alt="Logo" className="w-16 h-16 object-contain" />
+        </div>
+        <h1 className="text-xl font-bold text-center mb-4">Registration</h1>
 
         <StepIndicator currentStep={currentStep} totalSteps={3} />
+
+        {/* Car icon now rendered inside StepIndicator below current step */}
 
         {currentStep === 1 && (
           <Form {...form1}>
@@ -111,9 +176,9 @@ export default function Register() {
                 name="fullName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-medium">Full Name</FormLabel>
+                    <FormLabel className="text-xs font-medium">Full Name</FormLabel>
                     <FormControl>
-                      <Input {...field} className="h-12 rounded-lg" data-testid="input-fullname" />
+                      <Input {...field} className="h-9 text-sm" data-testid="input-fullname" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -125,9 +190,9 @@ export default function Register() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-medium">Email address</FormLabel>
+                    <FormLabel className="text-xs font-medium">Email address</FormLabel>
                     <FormControl>
-                      <Input {...field} type="email" className="h-12 rounded-lg" data-testid="input-email" />
+                      <Input {...field} type="email" className="h-9 text-sm" data-testid="input-email" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -139,9 +204,9 @@ export default function Register() {
                 name="phoneNumber"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-medium">Phone Number</FormLabel>
+                    <FormLabel className="text-xs font-medium">Phone Number</FormLabel>
                     <FormControl>
-                      <Input {...field} type="tel" className="h-12 rounded-lg" data-testid="input-phone" />
+                      <Input {...field} type="tel" className="h-9 text-sm" data-testid="input-phone" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -153,9 +218,9 @@ export default function Register() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-medium">Password</FormLabel>
+                    <FormLabel className="text-xs font-medium">Password</FormLabel>
                     <FormControl>
-                      <Input {...field} type="password" className="h-12 rounded-lg" data-testid="input-password" />
+                      <Input {...field} type="password" className="h-9 text-sm" data-testid="input-password" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -167,16 +232,16 @@ export default function Register() {
                 name="confirmPassword"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-medium">Confirm Password</FormLabel>
+                    <FormLabel className="text-xs font-medium">Confirm Password</FormLabel>
                     <FormControl>
-                      <Input {...field} type="password" className="h-12 rounded-lg" data-testid="input-confirm-password" />
+                      <Input {...field} type="password" className="h-9 text-sm" data-testid="input-confirm-password" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              <Button type="submit" className="w-full h-12 text-base font-semibold rounded-lg" data-testid="button-next-step1">
+              <Button type="submit" className="w-full h-9 text-sm font-semibold" data-testid="button-next-step1">
                 Next
               </Button>
 
@@ -197,15 +262,39 @@ export default function Register() {
 
         {currentStep === 2 && (
           <Form {...form2}>
-            <form onSubmit={form2.handleSubmit(onStep2Submit)} className="space-y-4">
+            <form onSubmit={form2.handleSubmit(onStep2Submit)} className="space-y-3">
+              {/* Country selection */}
+              <FormField
+                control={form2.control}
+                name="country"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium">Country</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-country" className="h-9 text-sm">
+                          <SelectValue placeholder="Pilih negara" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {COUNTRY_OPTIONS.map((c) => (
+                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <FormField
                 control={form2.control}
                 name="idCardNumber"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-medium">ID Card Number</FormLabel>
+                    <FormLabel className="text-xs font-medium">ID Card Number</FormLabel>
                     <FormControl>
-                      <Input {...field} className="h-12 rounded-lg" data-testid="input-id-card" />
+                      <Input {...field} className="h-9 text-sm" data-testid="input-id-card" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -217,9 +306,9 @@ export default function Register() {
                 name="address"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-medium">Address</FormLabel>
+                    <FormLabel className="text-xs font-medium">Address</FormLabel>
                     <FormControl>
-                      <Input {...field} className="h-12 rounded-lg" data-testid="input-address" />
+                      <Input {...field} className="h-9 text-sm" data-testid="input-address" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -232,9 +321,22 @@ export default function Register() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-sm font-medium">Working hour</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="e.g., 9:00AM-5:00PM" className="h-12 rounded-lg" data-testid="input-working-hours" />
-                    </FormControl>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger
+                          className="h-9 text-sm"
+                          data-testid="select-working-hours"
+                          disabled={!selectedCountry}
+                        >
+                          <SelectValue placeholder={selectedCountry ? "Pilih jam kerja" : "Pilih negara dulu"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {hoursOptions.map((wh) => (
+                          <SelectItem key={wh} value={wh}>{wh}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -246,9 +348,22 @@ export default function Register() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-sm font-medium">Bank Name</FormLabel>
-                    <FormControl>
-                      <Input {...field} className="h-12 rounded-lg" data-testid="input-bank-name" />
-                    </FormControl>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger
+                          className="h-9 text-sm"
+                          data-testid="select-bank-name"
+                          disabled={!selectedCountry}
+                        >
+                          <SelectValue placeholder={selectedCountry ? "Pilih bank" : "Pilih negara dulu"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {bankOptions.map((b) => (
+                          <SelectItem key={b} value={b}>{b}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -261,7 +376,7 @@ export default function Register() {
                   <FormItem>
                     <FormLabel className="text-sm font-medium">Account Holder Name</FormLabel>
                     <FormControl>
-                      <Input {...field} className="h-12 rounded-lg" data-testid="input-account-holder" />
+                      <Input {...field} className="h-9 text-sm" data-testid="input-account-holder" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -275,7 +390,7 @@ export default function Register() {
                   <FormItem>
                     <FormLabel className="text-sm font-medium">Account Number</FormLabel>
                     <FormControl>
-                      <Input {...field} className="h-12 rounded-lg" data-testid="input-account-number" />
+                      <Input {...field} className="h-9 text-sm" data-testid="input-account-number" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -289,7 +404,7 @@ export default function Register() {
                   <FormItem>
                     <FormLabel className="text-sm font-medium">Preferred Payment Method</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="e.g., Paypal, Bank Transfer" className="h-12 rounded-lg" data-testid="input-payment-method" />
+                      <Input {...field} placeholder="e.g., Paypal, Bank Transfer" className="h-9 text-sm" data-testid="input-payment-method" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -303,14 +418,14 @@ export default function Register() {
                   <FormItem>
                     <FormLabel className="text-sm font-medium">Secondary Contact Number (Optional)</FormLabel>
                     <FormControl>
-                      <Input {...field} type="tel" className="h-12 rounded-lg" data-testid="input-secondary-contact" />
+                      <Input {...field} type="tel" className="h-9 text-sm" data-testid="input-secondary-contact" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              <Button type="submit" className="w-full h-12 text-base font-semibold rounded-lg" data-testid="button-next-step2">
+              <Button type="submit" className="w-full h-9 text-sm font-semibold" data-testid="button-next-step2">
                 Next
               </Button>
             </form>
@@ -333,6 +448,9 @@ export default function Register() {
                 <span className="text-muted-foreground">Password</span>
                 <span className="text-foreground font-medium">{"•".repeat(step1Data.password.length)}</span>
                 
+                <span className="text-muted-foreground">Country</span>
+                <span className="text-foreground font-medium">{step2Data.country || "-"}</span>
+
                 <span className="text-muted-foreground">ID Card Number</span>
                 <span className="text-foreground font-medium">{step2Data.idCardNumber}</span>
                 
@@ -358,7 +476,7 @@ export default function Register() {
 
             <Button
               onClick={handleCreateAccount}
-              className="w-full h-12 text-base font-semibold rounded-lg"
+              className="w-full h-9 text-sm font-semibold"
               data-testid="button-create-account"
             >
               Create Account
@@ -367,7 +485,7 @@ export default function Register() {
             <Button
               variant="outline"
               onClick={() => setCurrentStep(1)}
-              className="w-full h-12 text-base font-semibold rounded-lg"
+              className="w-full h-9 text-sm font-semibold"
               data-testid="button-edit-details"
             >
               Edit Details

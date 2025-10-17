@@ -1,15 +1,49 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { randomBytes } from "crypto";
 import { 
   registrationStep1Schema, 
   registrationStep2Schema,
   loginSchema,
   emailVerificationSchema,
-  otpVerificationSchema
+  otpVerificationSchema,
+  optionBankSchema,
+  optionWorkingHourSchema,
+  countryQuerySchema,
 } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // ===== Google OAuth state store =====
+  const oauthStates = new Map<string, number>();
+  const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+  const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+  const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+
+  const getBaseUrl = (req: Request) => {
+    const proto = req.headers["x-forwarded-proto"]?.toString() || req.protocol;
+    const host = req.get("host") || `localhost:${process.env.PORT || "5000"}`;
+    return `${proto}://${host}`;
+  };
+
+  const generateState = () => {
+    const state = randomBytes(16).toString("hex");
+    oauthStates.set(state, Date.now());
+    return state;
+  };
+
+  const consumeState = (state: string) => {
+    const ts = oauthStates.get(state);
+    if (!ts) return false;
+    oauthStates.delete(state);
+    return Date.now() - ts < OAUTH_STATE_TTL_MS;
+  };
+
+  // Health check
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true, timestamp: new Date().toISOString() });
+  });
   
   // ========== Authentication Routes ==========
   
@@ -64,6 +98,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email: step1Data.email,
         phoneNumber: step1Data.phoneNumber,
         password: step1Data.password,
+        country: step2Data.country,
         idCardNumber: step2Data.idCardNumber,
         address: step2Data.address,
         workingHours: step2Data.workingHours,
@@ -83,6 +118,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       res.status(400).json({ error: "Invalid registration data" });
+    }
+  });
+
+  // Country-based options (banks, working hours)
+  app.get("/api/options", async (req, res) => {
+    try {
+      const { country } = countryQuerySchema.parse({ country: req.query.country });
+      const options = await storage.getOptions(country);
+      res.json({
+        country,
+        bankOptions: options?.banks || [],
+        workingHoursOptions: options?.workingHours || [],
+      });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request" });
+    }
+  });
+
+  // ======= Admin Country Options (CRUD) =======
+  // List supported countries
+  app.get("/api/admin/countries", async (_req, res) => {
+    try {
+      const countries = await storage.listCountries();
+      res.json({ countries });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request" });
+    }
+  });
+
+  // Add a bank to a country
+  app.post("/api/admin/options/banks", async (req, res) => {
+    try {
+      const { country } = countryQuerySchema.parse({ country: req.query.country });
+      const { name } = optionBankSchema.parse(req.body);
+      const options = await storage.addBank(country, name);
+      res.json({ country, ...options });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request" });
+    }
+  });
+
+  // Remove a bank from a country
+  app.delete("/api/admin/options/banks", async (req, res) => {
+    try {
+      const { country } = countryQuerySchema.parse({ country: req.query.country });
+      const { name } = optionBankSchema.parse(req.body);
+      const options = await storage.removeBank(country, name);
+      res.json({ country, ...options });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request" });
+    }
+  });
+
+  // Add a working hour to a country
+  app.post("/api/admin/options/working-hours", async (req, res) => {
+    try {
+      const { country } = countryQuerySchema.parse({ country: req.query.country });
+      const { value } = optionWorkingHourSchema.parse(req.body);
+      const options = await storage.addWorkingHour(country, value);
+      res.json({ country, ...options });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request" });
+    }
+  });
+
+  // Remove a working hour from a country
+  app.delete("/api/admin/options/working-hours", async (req, res) => {
+    try {
+      const { country } = countryQuerySchema.parse({ country: req.query.country });
+      const { value } = optionWorkingHourSchema.parse(req.body);
+      const options = await storage.removeWorkingHour(country, value);
+      res.json({ country, ...options });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request" });
     }
   });
   
@@ -125,6 +234,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       res.status(400).json({ error: "Invalid request" });
+    }
+  });
+
+  // ======= Google OAuth =======
+  // Generate Google OAuth URL (safe for frontend fetch)
+  app.get("/api/auth/google/url", (req, res) => {
+    try {
+      if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+        return res.status(500).json({ error: "Google OAuth is not configured" });
+      }
+
+      const baseUrl = getBaseUrl(req);
+      const redirectUri = `${baseUrl}/api/auth/google/callback`;
+      const state = generateState();
+
+      const params = new URLSearchParams({
+        client_id: GOOGLE_CLIENT_ID,
+        redirect_uri: redirectUri,
+        response_type: "code",
+        scope: "openid email profile",
+        state,
+        prompt: "select_account",
+        access_type: "offline",
+      });
+
+      const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+      res.json({ url });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to generate Google OAuth URL" });
+    }
+  });
+
+  // Redirect helper (optional)
+  app.get("/api/auth/google", (req, res) => {
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+      return res.status(500).json({ error: "Google OAuth is not configured" });
+    }
+    const baseUrl = getBaseUrl(req);
+    const redirectUri = `${baseUrl}/api/auth/google/callback`;
+    const state = generateState();
+    const params = new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: "openid email profile",
+      state,
+      prompt: "select_account",
+      access_type: "offline",
+    });
+    const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+    res.redirect(url);
+  });
+
+  // OAuth callback
+  app.get("/api/auth/google/callback", async (req, res) => {
+    try {
+      if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+        return res.status(500).send("Google OAuth is not configured");
+      }
+      const { code, state } = req.query as { code?: string; state?: string };
+      if (!code || !state) {
+        return res.status(400).send("Missing code or state");
+      }
+      if (!consumeState(state)) {
+        return res.status(400).send("Invalid state");
+      }
+
+      const baseUrl = getBaseUrl(req);
+      const redirectUri = `${baseUrl}/api/auth/google/callback`;
+
+      // Exchange code for tokens
+      const tokenResp = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET,
+          redirect_uri: redirectUri,
+          grant_type: "authorization_code",
+        }),
+      });
+
+      if (!tokenResp.ok) {
+        const text = await tokenResp.text();
+        return res.status(400).send(`Token exchange failed: ${text}`);
+      }
+
+      const tokenJson = await tokenResp.json() as any;
+      const idToken = tokenJson.id_token as string | undefined;
+      if (!idToken) {
+        return res.status(400).send("Missing id_token");
+      }
+
+      // Verify id_token via Google tokeninfo (simpler, no extra deps)
+      const verifyResp = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+      );
+      if (!verifyResp.ok) {
+        const text = await verifyResp.text();
+        return res.status(400).send(`Token verify failed: ${text}`);
+      }
+      const claims = await verifyResp.json() as any;
+      if (claims.aud !== GOOGLE_CLIENT_ID) {
+        return res.status(400).send("Invalid token audience");
+      }
+
+      const email: string | undefined = claims.email;
+      const emailVerified: boolean = claims.email_verified === true || claims.email_verified === "true";
+      const name: string | undefined = claims.name;
+
+      if (!email || !emailVerified) {
+        return res.status(400).send("Email not available or not verified");
+      }
+
+      let driver = await storage.getDriverByEmail(email);
+      if (!driver) {
+        driver = await storage.createDriver({
+          fullName: name || email,
+          email,
+          phoneNumber: "0000000000",
+          password: "oauth-google",
+        });
+      }
+      // Ensure email marked verified
+      await storage.updateDriver(driver.id, { isEmailVerified: true });
+
+      // Redirect to dashboard with query so SPA can persist
+      const redirectTo = `/dashboard?driverId=${encodeURIComponent(driver.id)}&email=${encodeURIComponent(driver.email)}`;
+      res.redirect(redirectTo);
+    } catch (err) {
+      res.status(500).send("Unexpected error during Google OAuth");
     }
   });
   

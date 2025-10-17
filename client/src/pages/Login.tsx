@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Fuel } from "lucide-react";
-import { SiGoogle } from "react-icons/si";
+import { FcGoogle } from "react-icons/fc";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema, type LoginData } from "@shared/schema";
@@ -15,6 +15,8 @@ export default function Login() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const topLottieRef = useRef<HTMLDivElement>(null);
+  const bottomLottieRef = useRef<HTMLDivElement>(null);
 
   const form = useForm<LoginData>({
     resolver: zodResolver(loginSchema),
@@ -58,17 +60,109 @@ export default function Login() {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    setIsLoading(true);
+    try {
+      const resp = await fetch("/api/auth/google/url");
+      const json = await resp.json();
+      if (!resp.ok || !json.url) {
+        throw new Error(json.error || "Google auth unavailable");
+      }
+      window.location.href = json.url;
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to start Google login",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Muat animasi Lottie ke rectangles (atas & bawah)
+  useEffect(() => {
+    const lottie: any = (window as any).lottie;
+    if (!lottie) return;
+
+    let animTop: any | null = null;
+    let animBottom: any | null = null;
+
+    if (topLottieRef.current) {
+      animTop = lottie.loadAnimation({
+        container: topLottieRef.current,
+        renderer: "svg",
+        loop: true,
+        autoplay: true,
+        path: "/lottie/ambient-circles.json",
+        name: "login-rect-top",
+        rendererSettings: { preserveAspectRatio: "xMidYMid slice" },
+      });
+      animTop.setSpeed?.(0.6);
+    }
+
+    if (bottomLottieRef.current) {
+      animBottom = lottie.loadAnimation({
+        container: bottomLottieRef.current,
+        renderer: "svg",
+        loop: true,
+        autoplay: true,
+        path: "/lottie/ambient-circles.json",
+        name: "login-rect-bottom",
+        rendererSettings: { preserveAspectRatio: "xMidYMid slice" },
+      });
+      animBottom.setSpeed?.(0.5);
+      animBottom.setDirection?.(-1);
+    }
+
+    return () => {
+      animTop?.destroy?.();
+      animBottom?.destroy?.();
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen bg-background p-4 flex flex-col">
-      <div className="w-full max-w-md mx-auto flex-1 flex flex-col">
-        <div className="flex flex-col items-center text-center space-y-4 mt-12 mb-8">
-          <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center">
-            <Fuel className="w-10 h-10 text-primary-foreground" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Sign In</h1>
-            <p className="text-sm text-muted-foreground mt-1">Fuel Friend</p>
-          </div>
+    <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
+      {/* Decorative rectangles (top & bottom) */}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-[20vh] z-0 pointer-events-none select-none"
+        style={{
+          backgroundImage: "url(/Rectangle%203364.svg)",
+          backgroundRepeat: "no-repeat",
+          backgroundSize: "cover",
+          backgroundPosition: "top center",
+        }}
+      >
+        {/* Lottie overlay container (top rectangle) */}
+        <div
+          ref={topLottieRef}
+          className="absolute inset-0 opacity-80"
+          style={{ mixBlendMode: "screen" }}
+        />
+      </div>
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-[20vh] z-0 pointer-events-none select-none"
+        style={{
+          backgroundImage: "url(/Rectangle%203365.png)",
+          backgroundRepeat: "no-repeat",
+          backgroundSize: "cover",
+          backgroundPosition: "bottom center",
+          transform: "translateY(-56px)",
+        }}
+      >
+        {/* Lottie overlay container (bottom rectangle) */}
+        <div
+          ref={bottomLottieRef}
+          className="absolute inset-0 opacity-60"
+          style={{ mixBlendMode: "screen" }}
+        />
+      </div>
+
+      <div className="w-full max-w-sm mx-auto flex-1 flex flex-col relative z-10 pt-16 pb-16 px-4" style={{ transform: "translateY(-56px)" }}>
+        <div className="flex flex-col items-center text-center mb-6">
+          <img src="/logo.png" alt="Logo" className="w-24 h-24 object-contain" />
         </div>
 
         <Form {...form}>
@@ -78,13 +172,13 @@ export default function Login() {
               name="emailOrPhone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-sm font-medium">Email or phone number</FormLabel>
+                  <FormLabel className="text-xs font-medium">Email or phone number</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       type="text"
                       placeholder="Enter email or phone"
-                      className="h-12 rounded-lg"
+                      className="h-10 text-sm"
                       data-testid="input-email-phone"
                     />
                   </FormControl>
@@ -98,13 +192,13 @@ export default function Login() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-sm font-medium">Password</FormLabel>
+                  <FormLabel className="text-xs font-medium">Password</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       type="password"
                       placeholder="Enter password"
-                      className="h-12 rounded-lg"
+                      className="h-10 text-sm"
                       data-testid="input-password"
                     />
                   </FormControl>
@@ -127,7 +221,7 @@ export default function Login() {
 
             <Button
               type="submit"
-              className="w-full h-12 text-base font-semibold rounded-lg"
+              className="w-full h-10 text-sm font-semibold"
               disabled={isLoading}
               data-testid="button-submit-login"
             >
@@ -146,10 +240,11 @@ export default function Login() {
             <Button
               type="button"
               variant="outline"
-              className="w-full h-12 text-base font-semibold rounded-lg flex items-center justify-center gap-2"
+              className="w-full h-10 text-sm font-semibold flex items-center justify-center gap-2"
+              onClick={handleGoogleLogin}
               data-testid="button-google-login"
             >
-              <SiGoogle className="w-5 h-5" />
+              <FcGoogle className="w-4 h-4" />
               Continue with Google
             </Button>
           </form>

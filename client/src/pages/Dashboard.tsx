@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { BottomNav } from "@/components/BottomNav";
 import { OrderCard } from "@/components/OrderCard";
@@ -10,6 +11,19 @@ import { useDriver } from "@/hooks/useDriver";
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  
+  // Persist Google OAuth callback params into localStorage if present
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const driverIdParam = params.get("driverId");
+    const emailParam = params.get("email");
+    if (driverIdParam && emailParam) {
+      localStorage.setItem("driverId", driverIdParam);
+      localStorage.setItem("driverEmail", emailParam);
+      // Clean up query params from URL
+      window.history.replaceState(null, "", "/dashboard");
+    }
+  }, []);
   
   const driverId = localStorage.getItem("driverId") || "driver1";
   

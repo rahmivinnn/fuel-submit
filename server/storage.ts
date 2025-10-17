@@ -32,6 +32,14 @@ export interface IStorage {
   getWalletByDriver(driverId: string): Promise<Wallet | undefined>;
   createWallet(wallet: InsertWallet): Promise<Wallet>;
   updateWallet(id: string, wallet: Partial<Wallet>): Promise<Wallet | undefined>;
+
+  // Country Options methods
+  listCountries(): Promise<string[]>;
+  getOptions(country: string): Promise<{ banks: string[]; workingHours: string[] } | undefined>;
+  addBank(country: string, bank: string): Promise<{ banks: string[]; workingHours: string[] }>;
+  removeBank(country: string, bank: string): Promise<{ banks: string[]; workingHours: string[] }>;
+  addWorkingHour(country: string, hour: string): Promise<{ banks: string[]; workingHours: string[] }>;
+  removeWorkingHour(country: string, hour: string): Promise<{ banks: string[]; workingHours: string[] }>;
 }
 
 export class MemStorage implements IStorage {
@@ -39,18 +47,41 @@ export class MemStorage implements IStorage {
   private orders: Map<string, Order>;
   private transactions: Map<string, Transaction>;
   private wallets: Map<string, Wallet>;
+  private countryOptions: Map<string, { banks: string[]; workingHours: string[] }>;
 
   constructor() {
     this.drivers = new Map();
     this.orders = new Map();
     this.transactions = new Map();
     this.wallets = new Map();
+    this.countryOptions = new Map();
     
     // Initialize with mock data
     this.initializeMockData();
   }
 
   private initializeMockData() {
+    // Initialize country options
+    this.countryOptions.set("Indonesia", {
+      banks: ["BCA", "BNI", "BRI", "Mandiri", "CIMB Niaga", "Permata"],
+      workingHours: ["08:00-17:00", "09:00-18:00", "07:00-15:00", "13:00-21:00"],
+    });
+    this.countryOptions.set("Malaysia", {
+      banks: ["Maybank", "CIMB", "Public Bank", "Hong Leong Bank", "RHB"],
+      workingHours: ["08:30-17:30", "09:00-18:00"],
+    });
+    this.countryOptions.set("Singapore", {
+      banks: ["DBS", "OCBC", "UOB", "Standard Chartered"],
+      workingHours: ["09:00-18:00", "10:00-19:00"],
+    });
+    this.countryOptions.set("Thailand", {
+      banks: ["Bangkok Bank", "Kasikorn Bank", "Krungsri", "SCB"],
+      workingHours: ["09:00-17:00", "10:00-18:00"],
+    });
+    this.countryOptions.set("Philippines", {
+      banks: ["BDO", "BPI", "Metrobank", "Landbank", "PNB"],
+      workingHours: ["08:00-17:00", "09:00-18:00"],
+    });
     // Create a test driver
     const testDriver: Driver = {
       id: "driver1",
@@ -58,6 +89,7 @@ export class MemStorage implements IStorage {
       email: "shah@fuelfriend.com",
       phoneNumber: "+1234567890",
       password: "password123",
+      country: "Indonesia",
       idCardNumber: "1234567890",
       address: "123 Main St, Tennessee",
       workingHours: "9:00AM-5:00PM",
@@ -324,6 +356,54 @@ export class MemStorage implements IStorage {
     const updatedWallet = { ...wallet, ...updates };
     this.wallets.set(id, updatedWallet);
     return updatedWallet;
+  }
+
+  // Country Options methods
+  async listCountries(): Promise<string[]> {
+    return Array.from(this.countryOptions.keys());
+  }
+
+  async getOptions(country: string): Promise<{ banks: string[]; workingHours: string[] } | undefined> {
+    const entry = this.countryOptions.get(country);
+    if (!entry) return undefined;
+    // return copies to avoid external mutation
+    return { banks: [...entry.banks], workingHours: [...entry.workingHours] };
+  }
+
+  async addBank(country: string, bank: string): Promise<{ banks: string[]; workingHours: string[] }> {
+    const entry = this.countryOptions.get(country);
+    if (!entry) {
+      const newEntry = { banks: [bank], workingHours: [] };
+      this.countryOptions.set(country, newEntry);
+      return { banks: [...newEntry.banks], workingHours: [...newEntry.workingHours] };
+    }
+    if (!entry.banks.includes(bank)) entry.banks.push(bank);
+    return { banks: [...entry.banks], workingHours: [...entry.workingHours] };
+  }
+
+  async removeBank(country: string, bank: string): Promise<{ banks: string[]; workingHours: string[] }> {
+    const entry = this.countryOptions.get(country) || { banks: [], workingHours: [] };
+    entry.banks = entry.banks.filter((b) => b !== bank);
+    this.countryOptions.set(country, entry);
+    return { banks: [...entry.banks], workingHours: [...entry.workingHours] };
+  }
+
+  async addWorkingHour(country: string, hour: string): Promise<{ banks: string[]; workingHours: string[] }> {
+    const entry = this.countryOptions.get(country);
+    if (!entry) {
+      const newEntry = { banks: [], workingHours: [hour] };
+      this.countryOptions.set(country, newEntry);
+      return { banks: [...newEntry.banks], workingHours: [...newEntry.workingHours] };
+    }
+    if (!entry.workingHours.includes(hour)) entry.workingHours.push(hour);
+    return { banks: [...entry.banks], workingHours: [...entry.workingHours] };
+  }
+
+  async removeWorkingHour(country: string, hour: string): Promise<{ banks: string[]; workingHours: string[] }> {
+    const entry = this.countryOptions.get(country) || { banks: [], workingHours: [] };
+    entry.workingHours = entry.workingHours.filter((h) => h !== hour);
+    this.countryOptions.set(country, entry);
+    return { banks: [...entry.banks], workingHours: [...entry.workingHours] };
   }
 }
 

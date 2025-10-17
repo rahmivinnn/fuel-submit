@@ -93,33 +93,33 @@ export default function VerifyCode() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-4 flex flex-col items-center justify-center">
-      <div className="w-full max-w-md space-y-8">
+    <div className="min-h-screen bg-background p-4 flex flex-col">
+      <div className="w-full max-w-sm mx-auto space-y-6 pt-16">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-foreground mb-2">Verify code</h1>
-          <p className="text-sm text-muted-foreground">
-            Enter four-digits verification code sent to loreum@gmail.com
+          <h1 className="text-xl font-bold text-foreground mb-2">Verify code</h1>
+          <p className="text-xs text-muted-foreground">
+            Enter four-digits verification code sent to your email
           </p>
         </div>
 
-        <div className="flex flex-col items-center space-y-6">
+        <div className="flex flex-col items-center space-y-4">
           <InputOTP
             maxLength={4}
             value={code}
             onChange={setCode}
             data-testid="input-otp"
           >
-            <InputOTPGroup className="gap-3">
-              <InputOTPSlot index={0} className="w-14 h-14 text-xl rounded-lg" />
-              <InputOTPSlot index={1} className="w-14 h-14 text-xl rounded-lg" />
-              <InputOTPSlot index={2} className="w-14 h-14 text-xl rounded-lg" />
-              <InputOTPSlot index={3} className="w-14 h-14 text-xl rounded-lg" />
+            <InputOTPGroup className="gap-2">
+              <InputOTPSlot index={0} className="w-12 h-12 text-lg rounded-lg" />
+              <InputOTPSlot index={1} className="w-12 h-12 text-lg rounded-lg" />
+              <InputOTPSlot index={2} className="w-12 h-12 text-lg rounded-lg" />
+              <InputOTPSlot index={3} className="w-12 h-12 text-lg rounded-lg" />
             </InputOTPGroup>
           </InputOTP>
 
           <Button
             onClick={handleVerify}
-            className="w-full h-12 text-base font-semibold rounded-lg"
+            className="w-full h-10 text-sm font-semibold rounded-lg"
             disabled={isLoading || code.length !== 4}
             data-testid="button-verify"
           >
